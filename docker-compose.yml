@@ -1,0 +1,83 @@
+# Każdy uczestnik uruchamia TĘ SAMĄ konfigurację na własnym laptopie: 3 walidatory QBFT + dashboard + powłoka z Foundry.
+# Nic nie wychodzi poza maszynę — sieć jest w pełni lokalna.
+x-validator: &validator
+  image: ${BESU_IMAGE:-hyperledger/besu:26.11.1}
+  restart: unless-stopped
+  environment: &env
+    BESU_DATA_PATH: /opt/besu/data
+    BESU_GENESIS_FILE: /config/genesis.json
+    BESU_NODE_PRIVATE_KEY_FILE: /config/key
+    BESU_MIN_GAS_PRICE: "0"
+    BESU_REVERT_REASON_ENABLED: "true"
+    BESU_RPC_HTTP_ENABLED: "true"
+    BESU_RPC_HTTP_HOST: 0.0.0.0
+    BESU_RPC_HTTP_PORT: "8545"
+    BESU_RPC_HTTP_API: ETH,NET,QBFT,WEB3,TXPOOL
+    BESU_RPC_HTTP_CORS_ORIGINS: "*"
+    BESU_HOST_ALLOWLIST: "*"
+    BESU_P2P_HOST: 0.0.0.0
+    BESU_NAT_METHOD: NONE
+
+services:
+  validator-1:
+    <<: *validator
+    container_name: validator-1
+    volumes: [./network/genesis.json:/config/genesis.json:ro, ./network/keys/validator-1.key:/config/key:ro, validator-1-data:/opt/besu/data]
+    environment: {<<: *env, BESU_BOOTNODES: "${VALIDATOR_2_ENODE},${VALIDATOR_3_ENODE}"}
+    ports: ["127.0.0.1:8545:8545"]
+    networks: { workshop: { ipv4_address: 172.25.0.11 } }
+
+  validator-2:
+    <<: *validator
+    container_name: validator-2
+    volumes: [./network/genesis.json:/config/genesis.json:ro, ./network/keys/validator-2.key:/config/key:ro, validator-2-data:/opt/besu/data]
+    environment: {<<: *env, BESU_BOOTNODES: "${VALIDATOR_3_ENODE},${VALIDATOR_1_ENODE}"}
+    ports: ["127.0.0.1:8546:8545"]
+    networks: { workshop: { ipv4_address: 172.25.0.12 } }
+
+  validator-3:
+    <<: *validator
+    container_name: validator-3
+    volumes: [./network/genesis.json:/config/genesis.json:ro, ./network/keys/validator-3.key:/config/key:ro, validator-3-data:/opt/besu/data]
+    environment: {<<: *env, BESU_BOOTNODES: "${VALIDATOR_1_ENODE},${VALIDATOR_2_ENODE}"}
+    ports: ["127.0.0.1:8547:8545"]
+    networks: { workshop: { ipv4_address: 172.25.0.13 } }
+
+  dashboard:
+    build: ./dashboard
+    container_name: workshop-dashboard
+    restart: unless-stopped
+    volumes:
+      - ./participant:/usr/share/nginx/html/participant:ro
+      - ./contracts/src:/usr/share/nginx/html/src:ro
+    ports: ["127.0.0.1:3000:80"]
+    networks: [workshop]
+
+  # Powłoka uczestnika:  docker compose run --rm workshop   (nie startuje przy `up`)
+  workshop:
+    profiles: [tools]
+    build: { context: ., dockerfile: participant/Dockerfile }
+    image: workshop-participant
+    env_file: network/accounts.env
+    environment:
+      RPC: http://validator-1:8545
+      RPC1: http://validator-1:8545
+      RPC2: http://validator-2:8545
+      RPC3: http://validator-3:8545
+    volumes:
+      - ./mine:/workshop/contracts/src/mine     # Twoje kontrakty zostają na hoście
+    stdin_open: true
+    tty: true
+    networks: [workshop]
+
+volumes:
+  validator-1-data:
+  validator-2-data:
+  validator-3-data:
+
+networks:
+  workshop:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.25.0.0/24

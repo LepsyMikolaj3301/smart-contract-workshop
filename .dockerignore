@@ -1,0 +1,7 @@
+.git
+.cache
+contracts/out
+contracts/cache
+contracts/broadcast
+network
+mine

@@ -1,0 +1,6 @@
+.cache/
+contracts/out/
+contracts/cache/
+contracts/broadcast/
+mine/
+PLAN.md

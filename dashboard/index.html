@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Łańcuch warsztatowy</title>
+<style>
+  :root { --bg:#0f1419; --card:#18202a; --fg:#e6edf3; --mut:#8b98a5; --ok:#3fb950; --bad:#f85149; --warn:#d29922; --acc:#58a6ff; }
+  @media (prefers-color-scheme: light) { :root { --bg:#f6f8fa; --card:#fff; --fg:#1f2328; --mut:#656d76; --ok:#1a7f37; --bad:#cf222e; --warn:#9a6700; --acc:#0969da; } }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:16px; background:var(--bg); color:var(--fg); font:15px/1.4 system-ui,sans-serif; max-width:1000px; margin-inline:auto; }
+  h1 { font-size:20px; margin:0 0 12px; } h2 { font-size:14px; color:var(--mut); margin:20px 0 8px; text-transform:uppercase; letter-spacing:.05em; }
+  .banner { padding:10px 14px; border-radius:8px; margin-bottom:12px; font-weight:600; display:none; }
+  .banner.bad { display:block; background:var(--bad); color:#fff; } .banner.ok { display:block; background:var(--ok); color:#fff; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px; }
+  .card { background:var(--card); border-radius:10px; padding:12px 14px; }
+  .card .name { color:var(--mut); font-size:13px; display:flex; justify-content:space-between; }
+  .dot { width:10px; height:10px; border-radius:50%; background:var(--bad); display:inline-block; } .dot.on { background:var(--ok); }
+  .num { font-size:30px; font-weight:700; font-variant-numeric:tabular-nums; } .num.flash { color:var(--acc); }
+  .mut { color:var(--mut); font-size:13px; }
+  canvas { width:100%; height:110px; background:var(--card); border-radius:10px; display:block; }
+  table { width:100%; border-collapse:collapse; background:var(--card); border-radius:10px; overflow:hidden; font-size:13px; }
+  td,th { padding:6px 10px; text-align:left; } th { color:var(--mut); font-weight:500; } tr+tr td { border-top:1px solid var(--bg); }
+  code { font-family:ui-monospace,monospace; font-size:12px; word-break:break-all; }
+  a { color:var(--acc); }
+</style>
+</head>
+<body>
+<h1>Łańcuch warsztatowy <span class="mut" id="chain"></span></h1>
+<div id="banner" class="banner"></div>
+<div class="grid" id="nodes"></div>
+
+<h2>Odstępy między blokami (ostatnie 60, s) — luka = brak konsensusu</h2>
+<canvas id="chart" width="900" height="110"></canvas>
+
+<h2>Walidatorzy</h2>
+<div class="card"><code id="validators">…</code></div>
+
+<h2>Ostatnie transakcje</h2>
+<table><thead><tr><th>Blok</th><th>Od</th><th>Do</th><th>Wartość (ETH)</th></tr></thead><tbody id="txs"><tr><td colspan="4" class="mut">brak</td></tr></tbody></table>
+
+<h2>Materiały</h2>
+<div class="card"><a href="participant/exercises/">Ćwiczenia</a> ·
+<a href="src/templates/">Szablony kontraktów</a></div>
+
+<script>
+const HOST = location.hostname || "localhost";
+const NODES = [8545, 8546, 8547].map((p, i) => ({ name: "validator-" + (i + 1), url: `http://${HOST}:${p}`, block: null, peers: null, up: false }));
+const $ = id => document.getElementById(id);
+const short = a => a ? a.slice(0, 8) + "…" + a.slice(-4) : "(deploy)";
+const eth = h => (Number(BigInt(h) / 10n ** 12n) / 1e6).toString();
+
+NODES.forEach((n, i) => {
+  const d = document.createElement("div"); d.className = "card";
+  d.innerHTML = `<div class="name"><span>${n.name} <span class="mut">:${n.url.split(":").pop()}</span></span><span class="dot" id="dot${i}"></span></div>
+    <div class="num" id="blk${i}">–</div><div class="mut" id="meta${i}">&nbsp;</div>`;
+  $("nodes").appendChild(d);
+});
+
+async function rpc(url, method, params = [], timeout = 1500) {
+  const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }), signal: AbortSignal.timeout(timeout) });
+  const j = await r.json(); if (j.error) throw new Error(j.error.message); return j.result;
+}
+
+let history = [];            // {n, ts, gap}
+let lastSeen = 0, lastChange = Date.now(), seenTx = new Set(), txRows = [], flashes = {};
+
+async function pollNode(i) {
+  const n = NODES[i];
+  try {
+    const [bn, peers] = await Promise.all([rpc(n.url, "eth_blockNumber"), rpc(n.url, "net_peerCount")]);
+    const b = parseInt(bn, 16);
+    if (n.block !== null && b !== n.block) flashes[i] = Date.now();
+    n.block = b; n.peers = parseInt(peers, 16); n.up = true;
+  } catch { n.up = false; }
+}
+
+async function pollChain() {
+  const src = NODES.find(n => n.up); if (!src) return;
+  const head = Math.max(...NODES.filter(n => n.up).map(n => n.block));
+  if (head === lastSeen) return;
+  if (!lastSeen) lastSeen = Math.max(0, head - 60);
+  lastChange = Date.now();
+  const from = Math.max(lastSeen + 1, head - 60);
+  for (let n = from; n <= head; n++) {
+    const b = await rpc(src.url, "eth_getBlockByNumber", ["0x" + n.toString(16), true], 3000).catch(() => null);
+    if (!b) break;
+    const ts = parseInt(b.timestamp, 16), prev = history[history.length - 1];
+    history.push({ n, ts, gap: prev ? ts - prev.ts : 0 }); lastSeen = n;
+    for (const tx of b.transactions) if (!seenTx.has(tx.hash)) {
+      seenTx.add(tx.hash); txRows.unshift({ n, from: tx.from, to: tx.to, value: tx.value });
+    }
+  }
+  history = history.slice(-60); txRows = txRows.slice(0, 12);
+}
+
+function render() {
+  const up = NODES.filter(n => n.up), head = up.length ? Math.max(...up.map(n => n.block)) : null;
+  NODES.forEach((n, i) => {
+    $("dot" + i).className = "dot" + (n.up ? " on" : "");
+    $("blk" + i).textContent = n.up ? n.block : "OFFLINE";
+    $("blk" + i).className = "num" + (Date.now() - (flashes[i] || 0) < 600 ? " flash" : "");
+    $("meta" + i).textContent = n.up ? `peers: ${n.peers}` + (head !== n.block ? ` · opóźniony o ${head - n.block}` : "") : "brak połączenia";
+  });
+  const stalled = up.length && Date.now() - lastChange > 7000;
+  const b = $("banner");
+  if (!up.length) { b.className = "banner bad"; b.textContent = "Brak połączenia z żadnym węzłem"; }
+  else if (stalled) { b.className = "banner bad"; b.textContent = `Konsensus utracony — brak nowego bloku od ${Math.round((Date.now() - lastChange) / 1000)} s (kworum niedostępne)`; }
+  else if (up.length < NODES.length) { b.className = "banner bad"; b.textContent = `${NODES.length - up.length} węzeł/węzły niedostępne, ale blockchain działa`; }
+  else b.className = "banner";
+  $("txs").innerHTML = txRows.length ? txRows.map(t => `<tr><td>${t.n}</td><td><code>${short(t.from)}</code></td><td><code>${short(t.to)}</code></td><td>${eth(t.value)}</td></tr>`).join("")
+    : '<tr><td colspan="4" class="mut">brak</td></tr>';
+  drawChart();
+}
+
+function drawChart() {
+  const c = $("chart"), g = c.getContext("2d"), W = c.width, H = c.height;
+  g.clearRect(0, 0, W, H);
+  const css = getComputedStyle(document.body), ok = css.getPropertyValue("--ok"), bad = css.getPropertyValue("--bad"), mut = css.getPropertyValue("--mut");
+  const bw = W / 60, max = Math.max(6, ...history.map(h => h.gap)), live = (Date.now() - lastChange) / 1000;
+  history.forEach((h, i) => {
+    const hh = Math.max(2, (h.gap / max) * (H - 18)); g.fillStyle = h.gap > 4 ? bad : ok;
+    g.fillRect(W - (history.length - i) * bw + 1, H - hh, bw - 2, hh);
+  });
+  if (live > 4) { const hh = Math.min(H - 18, (live / max) * (H - 18)); g.fillStyle = bad; g.globalAlpha = .5; g.fillRect(W - bw + 1, H - hh, bw - 2, hh); g.globalAlpha = 1; }
+  g.fillStyle = mut; g.font = "11px sans-serif"; g.fillText(`max ${Math.round(max)} s`, 4, 12);
+}
+
+async function loadMeta() {
+  const src = NODES.find(n => n.up); if (!src) return;
+  try { $("chain").textContent = "· chainId " + parseInt(await rpc(src.url, "eth_chainId"), 16); } catch {}
+  try { const v = await rpc(src.url, "qbft_getValidatorsByBlockNumber", ["latest"]); $("validators").innerHTML = v.map(a => a).join("<br>"); } catch {}
+}
+
+async function tick() { await Promise.all(NODES.map((_, i) => pollNode(i))); await pollChain().catch(() => {}); render(); }
+(async function loop() { await tick(); setTimeout(loop, 1000); })();
+setTimeout(loadMeta, 1500); setInterval(loadMeta, 15000);
+</script>
+</body>
+</html>
