@@ -42,6 +42,7 @@ Gotowy jest ten, kto widzi w `make check` 3 numery bloków i „dashboard OK”.
 ### 3:00–7:00 · Guestbook razem (4 min)
 
 Plik: `01-guestbook.md`. Uzupełniasz TODO 1–6 **na projektorze**, oni piszą równolegle w swoim edytorze (`mine/` jest na hoście).
+Gotowe rozwiązanie do wklejenia (z numerami TODO w komentarzach): [demo/Guestbook.sol](demo/Guestbook.sol).
 
 ```bash
 cp contracts/src/templates/Guestbook.template.sol mine/Guestbook.sol    # host
