@@ -17,3 +17,36 @@ cast balance $ME --rpc-url $RPC2 --ether      # 100 ETH, na każdym węźle tyle
 ```
 
 **Sprawdź:** numery bloków różnią się najwyżej o 1, saldo jest wszędzie takie samo.
+
+## Ściąga: podstawowe komendy
+
+**Host** (katalog repo):
+| Komenda | Co robi |
+|---|---|
+| `make up` / `make down` | start / stop sieci (stan łańcucha zostaje) |
+| `make shell` | powłoka `workshop` z Foundry; wyjście: `exit` |
+| `make kill NODE=validator-3` / `make revive NODE=validator-3` | wyłącz / włącz walidatora (krok 4) |
+| `make reset` | stop + skasowanie łańcucha (start od zera) |
+
+**Zmienne w powłoce `workshop`:**
+| Zmienna | Znaczenie |
+|---|---|
+| `$RPC1` `$RPC2` `$RPC3` (`$RPC` = `$RPC1`) | adresy węzłów 1–3 |
+| `$PK` / `$ADDR` (= `$ME`) | Alice: klucz / adres (Ty) |
+| `$PK_B` / `$ADDR_B`, `$PK_C` / `$ADDR_C` | Bob, Carol: „ktoś inny” |
+| `$REGISTRY` | adres wspólnego rejestru kontraktów |
+
+**Foundry:**
+| Komenda | Co robi |
+|---|---|
+| `forge build` | kompiluje wszystkie kontrakty (też `src/mine/`) |
+| `forge create <plik>:<Kontrakt> --rpc-url $RPC --private-key $PK --broadcast` | wdraża kontrakt; adres w linii `Deployed to:` |
+| `... --broadcast --constructor-args "tekst" 42` | argumenty konstruktora, zawsze na końcu |
+| `cast call <adres> "count()(uint256)" --rpc-url $RPC` | **odczyt** (darmowy, bez transakcji); po `()` typ wyniku |
+| `cast send <adres> "sign(string)" "hej" --rpc-url $RPC --private-key $PK` | **zapis** = transakcja podpisana kluczem |
+| `... --value 0.1ether` | dołącza ETH do transakcji (funkcja `payable`) |
+| `cast balance <adres> --rpc-url $RPC --ether` | saldo konta lub kontraktu |
+| `cast block-number --rpc-url $RPC` | numer ostatniego bloku |
+| `cast receipt <hash> --rpc-url $RPC` | szczegóły wykonanej transakcji |
+
+Zapisuj adresy kontraktów: `export GB=0x...`, potem używaj `$GB`.
