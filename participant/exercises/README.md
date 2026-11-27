@@ -14,36 +14,18 @@ Ty ──podpisana tx──▶ węzeł RPC ──▶ mempool ──▶ walidator
                każdy węzeł wykonuje kod kontraktu ◀─┘  → nowy, wspólny stan
 ```
 
-## Proof of Stake — kto dopisuje bloki?
+## Kto dopisuje bloki? Proof of Authority (QBFT)
 
-Blockchain potrzebuje reguły, która mówi, **kto ma prawo zaproponować następny blok** i **kiedy blok jest ostateczny**.
+Na mainnecie Ethereum walidatorem zostaje każdy, kto zablokuje stake (PoS). U nas **walidatorzy są znani z góry**: 3 węzły Besu zapisane w `genesis.json`. Co ~2 s jeden proponuje blok, a blok wchodzi, gdy podpiszą go **2 z 3** (⌈2N/3⌉). Blok jest od razu ostateczny, a gas kosztuje 0.
 
-- **Walidatorem zostaje się przez stake**: ktoś blokuje kapitał (w Ethereum 32 ETH) jako zabezpieczenie.
-- **Proponent bloku jest losowany** spośród walidatorów, a pozostali **głosują** (atestują), że blok jest poprawny.
-- **Blok jest ostateczny (finalized)**, gdy zagłosują za nim walidatorzy mający **≥ 2/3 całego stake'u**.
-- **Oszustwo kosztuje**: kto podpisze dwa sprzeczne bloki, traci część stake'u (*slashing*). Bezpieczeństwo wynika z ekonomii, a nie z mocy obliczeniowej (tak jak w PoW).
+> Smart kontrakty działają tak samo w PoS i w PoA. Zmienia się tylko to, *kto* uzgadnia kolejność transakcji. W kroku 4 sprawdzicie, co się dzieje, gdy jeden walidator padnie.
 
-### A u nas? Proof of Authority (QBFT)
+## Plan warsztatu (~20 min)
 
-Nasza sieć działa na tej samej zasadzie głosowania **2/3**, ale **walidatorzy są znani z góry** (3 węzły Besu zapisane w `genesis.json`) i nie wpłacają stake'u. Prawo do walidacji wynika z **tożsamości**, a nie z kapitału.
-
-| | Proof of Stake (Ethereum) | Proof of Authority (nasza sieć, QBFT) |
+| # | Krok | Czego się uczymy |
 |---|---|---|
-| Kto waliduje | każdy, kto zablokuje stake | lista węzłów w genesis |
-| Kara za oszustwo | slashing (utrata stake'u) | usunięcie z listy walidatorów |
-| Ostateczność | ~13 min (2 epoki) | natychmiast, w każdym bloku |
-| Kworum | ≥ 2/3 stake'u | ⌈2N/3⌉ podpisów → **2 z 3** |
-
-> **Wniosek:** smart kontrakty działają tak samo w PoS i w PoA. Zmienia się tylko to, *kto* uzgadnia kolejność transakcji. W Zad. 4 sami sprawdzicie, co się dzieje, gdy kworum się rozpada.
-
-## Plan warsztatu
-
-| # | Scenariusz | Czego się uczymy |
-|---|---|---|
-| 0 | [Jedna sieć, trzy kopie](00-consensus.md) | każdy węzeł ma pełny, identyczny stan |
-| 1 | [Księga gości](01-guestbook.md) | piszemy i wdrażamy pierwszy kontrakt |
-| 2 | [Rejestr](02-registry.md) | wspólny kontrakt, zapisy przez różne węzły |
-| 3 | [Wymiana podpisów i ETH](03-exchange.md) | transakcja z wartością: wysyłamy przez węzeł 2, czytamy z węzła 3 |
-| 4 | [Awaria walidatorów](04-fault-tolerance.md) | kworum: 1 awaria — działa, 2 awarie — sieć stoi |
-| 5 | [Sejf: multisig + timelock](05-vault.md) | reguły zaufania zapisane w kodzie |
-| 6 | [Bonus: token + atomowa wymiana](06-bonus-swap.md) | ERC-20 i wymiana bez pośrednika |
+| 0 | [Start](00-start.md) | sieć działa, 3 węzły mają ten sam stan |
+| 1 | [Księga gości (razem)](01-guestbook.md) | szablon → `forge build` → `forge create` |
+| 2 | [Twój własny kontrakt](02-wlasny-kontrakt.md) | to samo, ale Twój pomysł |
+| 3 | [Wymiana](03-wymiana.md) | rejestr kontraktów; ktoś inny woła Twój kontrakt przez inny węzeł |
+| 4 | [Awaria walidatora](04-awaria.md) | kworum 2 z 3: jedna awaria nie zatrzymuje sieci |

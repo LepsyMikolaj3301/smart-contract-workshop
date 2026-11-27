@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
 
-/// @notice Rejestr uczestników warsztatu (Zad. 2).
+/// @notice Rejestr kontraktów uczestników (krok 3: wymiana). Pole `guestbook` przyjmuje adres dowolnego kontraktu.
 contract Registry {
     struct Participant {
         string name;

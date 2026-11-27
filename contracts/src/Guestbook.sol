@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
 
-/// @notice Księga gości z opcjonalnymi napiwkami (ETH). Wersja referencyjna Zad. 1 i 3.
+/// @notice Księga gości z opcjonalnymi napiwkami (ETH). Wersja referencyjna kroku 1.
 contract Guestbook {
     struct Entry {
         address signer;
