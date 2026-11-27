@@ -2,6 +2,7 @@
 
 Sieć ma **3 walidatorów QBFT**. Blok wymaga podpisów **2 z 3**, więc jedną awarię sieć powinna przeżyć.
 Miej otwarty dashboard: http://localhost:3000.
+`"like()"` / `"likes()(uint256)"` podmień na swoje funkcje zapisu i odczytu z kroku 3 (krok B).
 
 W **drugim terminalu na hoście** (katalog repo) wyłącz walidatora:
 ```bash
