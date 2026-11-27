@@ -2,7 +2,7 @@
 
 > Dla prowadzącego. Tło i odpowiedzi na pytania: [notatki-prowadzacego.md](notatki-prowadzacego.md).
 
-**Cel jednym zdaniem:** każdy uczestnik razem z Tobą wdraża Guestbook z szablonu, potem pisze i wdraża swój mały kontrakt, daje go do użycia „komuś innemu” przez rejestr i sprawdza, że sieć przeżywa awarię jednego walidatora.
+**Cel jednym zdaniem:** każdy uczestnik razem z Tobą wdraża Guestbook z szablonu i pisze swój mały kontrakt. Wymianę przez rejestr i awarię walidatora pokazujesz na przykładzie swojego PollBoxa, a oni powtarzają to na swoim kontrakcie.
 
 ---
 
@@ -19,7 +19,7 @@ make down
 
 Ty przed warsztatem:
 - `make reset && make up`, żeby mieć świeży łańcuch (Alicja może się zarejestrować w `Registry` tylko raz),
-- `cp docs/demo/PollBox.sol mine/`, czyli Twój gotowy kontrakt na koniec,
+- `cp docs/demo/PollBox.sol mine/`, czyli Twój przykład do kroków 2–4,
 - dashboard na projektorze + drugi terminal na hoście (do `make kill`).
 
 ---
@@ -55,58 +55,66 @@ cast call $GB "count()(uint256)" --rpc-url $RPC3
 
 Puenta: „`forge create` to zwykła transakcja, tylko bez adresata. Wysłaliście przez węzeł 1, przeczytaliście z węzła 3.”
 
-### 7:00–12:00 · Własny kontrakt (5 min)
+### 7:00–10:00 · Własny kontrakt (3 min, piszą sami)
 
-Plik: `02-wlasny-kontrakt.md` (szkielet + 5 pomysłów). Ty nic nie piszesz, chodzisz po sali.
-Pilnuj, żeby był **mały**: `owner`, jedna funkcja zapisu, jeden `view`. Kto nie zdąży, w kroku 3 używa `$GB`.
+Plik: `02-wlasny-kontrakt.md` (szkielet + 5 pomysłów). Dajesz chwilę na napisanie i tyle, bez chodzenia po sali.
+Powiedz: „mały: `owner`, jedna funkcja zapisu, jeden `view`. Kto nie zdąży, w dalszych krokach używa swojego Guestbooka (`$GB`)”.
+
+### 10:00–12:00 · Twój przykład: PollBox (2 min)
+
+Na projektorze otwierasz `mine/PollBox.sol` i w 3 zdaniach mówisz, co robi: owner dodaje opcje, każdy głosuje raz, a waga głosu to saldo ETH głosującego.
+Potem robisz to, co oni robią na swoim kontrakcie:
 
 ```bash
 forge build
-forge create src/mine/MojKontrakt.sol:MojKontrakt --rpc-url $RPC --private-key $PK --broadcast
-export MOJ=0x...
+forge create src/mine/PollBox.sol:PollBox --rpc-url $RPC --private-key $PK --broadcast --constructor-args "Pizza czy kebab?"
+export MOJ=0x...                                                        # adres z "Deployed to:"
+cast send $MOJ "addOption(string)" "Pizza" --rpc-url $RPC --private-key $PK
+cast send $MOJ "addOption(string)" "Kebab" --rpc-url $RPC --private-key $PK
 ```
+
+Pokaż od razu, skąd wziąć sygnatury (krok B z `03-wymiana.md`):
+```bash
+cast interface out/PollBox.sol/PollBox.json
+```
+„Funkcje bez `view` wysyłacie przez `cast send`, funkcje z `view` czytacie przez `cast call`, a typ wyniku piszecie w drugim nawiasie.”
 
 ### 12:00–15:00 · Wymiana przez rejestr (3 min)
 
-Plik: `03-wymiana.md`.
+Plik: `03-wymiana.md`. Pokazujesz na PollBoxie, oni powtarzają na swoim kontrakcie z podmienionymi funkcjami:
 
 ```bash
 cast send $REGISTRY "register(string,address)" "Alice" $MOJ --rpc-url $RPC1 --private-key $PK
-cast call $REGISTRY "getParticipant(uint256)(string,address,address)" 0 --rpc-url $RPC2
-cast send $MOJ "<ich funkcja>" --rpc-url $RPC2 --private-key $PK_B      # Bob, węzeł 2
-cast call $MOJ "<ich view>" --rpc-url $RPC3                             # odczyt z węzła 3
+export ADR=$(cast call $REGISTRY "getParticipant(uint256)(string,address,address)" 0 --rpc-url $RPC2 | tail -1)
+cast send $ADR "vote(uint256)" 0 --rpc-url $RPC2 --private-key $PK_B          # Bob głosuje na Pizzę przez węzeł 2
+cast call $ADR "tally(uint256)(uint256)" 0 --rpc-url $RPC3                    # wynik na węźle 3
+cast send $ADR "addOption(string)" "Sushi" --rpc-url $RPC2 --private-key $PK_B   # Bob nie jest ownerem → Tylko owner
 ```
 
 Puenta: „Bob nie znał adresu. Znalazł go w rejestrze, wysłał przez węzeł 2, a wynik widać na węźle 3. Nie ma centralnego serwera.”
+`tally` wychodzi duże (~100 ETH w wei), bo waga głosu to saldo Boba. To dobry moment na pytanie: „czy to uczciwe głosowanie?”.
 
 ### 15:00–18:00 · Awaria jednego walidatora (3 min)
 
-Plik: `04-awaria.md`. Każdy u siebie:
+Plik: `04-awaria.md`. Pokazujesz u siebie, oni od razu robią to samo na swoim kontrakcie:
 
 ```bash
-make kill NODE=validator-3                                           # host
-cast send $MOJ "<ich funkcja>" --rpc-url $RPC1 --private-key $PK_B   # przechodzi, czasem po ~5–7 s
-make revive NODE=validator-3                                         # host
-cast call $MOJ "<ich view>" --rpc-url $RPC3                          # po kilku sekundach ten sam wynik
+make kill NODE=validator-3                                              # host
+cast block-number --rpc-url $RPC3                                       # węzeł leży
+cast send $ADR "vote(uint256)" 1 --rpc-url $RPC1 --private-key $PK_C    # Carol głosuje na Kebab; przechodzi po ~5–7 s
+cast call $ADR "winner()(uint256)" --rpc-url $RPC2
+make revive NODE=validator-3                                            # host
+cast call $ADR "tally(uint256)(uint256)" 1 --rpc-url $RPC3              # po kilku sekundach węzeł 3 zna głos Carol
 ```
+
+Głosuje Carol, bo Bob już głosował (drugi głos → `Już głosowałeś`). `winner()` zwraca **0 (Pizza)**, chociaż obie opcje mają po jednym głosie: Bob ma o kilka wei więcej ETH niż Carol, a waga głosu to saldo. Dobry punkt do dyskusji o tym, co kontrakt naprawdę liczy.
 
 Co mówisz:
 - „2 z 3 to nadal kworum. Bloki są wolniejsze, bo martwy węzeł co trzecią kolejkę miał proponować blok i sieć czeka 4 s na timeout.”
 - Po revive: „węzeł 3 dogonił resztę sam, nic nie zginęło”.
 - Jeśli ktoś zapyta o dwie awarie: sieć staje, bo **woli stanąć, niż zatwierdzić coś bez zgody większości**.
 
-### 18:00–20:00 · Pokaz PollBoxa + podsumowanie
-
-Pokaż `mine/PollBox.sol`: głosowanie ważone saldem ETH, opcje dodaje tylko owner, `close()` blokuje dalsze głosy.
-
-```bash
-forge create src/mine/PollBox.sol:PollBox --rpc-url $RPC --private-key $PK --broadcast --constructor-args "Pizza czy kebab?"
-export P=0x...
-cast send $P "addOption(string)" "Pizza" --rpc-url $RPC --private-key $PK
-cast send $P "addOption(string)" "Kebab" --rpc-url $RPC --private-key $PK
-cast send $P "vote(uint256)" 1 --rpc-url $RPC2 --private-key $PK_B
-cast call $P "winner()(uint256)" --rpc-url $RPC3
-```
+### 18:00–20:00 · Podsumowanie
 
 Jedno zdanie na koniec: **„Prywatny blockchain ma sens, gdy walidatorami są różne organizacje, które sobie nie ufają. Jeśli wszystkie kontroluje jedna firma, to jest to wolna baza danych.”**
 
@@ -121,4 +129,4 @@ Jedno zdanie na koniec: **„Prywatny blockchain ma sens, gdy walidatorami są r
 | Własny kontrakt się nie kompiluje | W kroku 3 i 4 użyć `$GB` (`sign(string)` / `count()`) |
 | `Już zarejestrowano` w kroku 3 | Konto już było w rejestrze (np. po `make smoke`). Zarejestrować jako Carol: `--private-key $PK_C` |
 | Zgubiony adres kontraktu | Wdrożyć jeszcze raz albo dodać `--json \| jq -r .deployedTo` |
-| Brak czasu | Pierwszy do wycięcia: pokaz PollBoxa (wystarczy pokazać plik). Awarię zostaw, to najmocniejszy punkt |
+| Brak czasu | Skróć pisanie własnego kontraktu (krok 2), wtedy wszyscy idą dalej na Guestbooku. Awarię zostaw, to najmocniejszy punkt |

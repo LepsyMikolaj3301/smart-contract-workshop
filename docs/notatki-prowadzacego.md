@@ -14,7 +14,7 @@ Szczegóły minuta po minucie: [scenariusz-20min.md](scenariusz-20min.md).
 |---|---|---|
 | 0 | `00-start.md` | `make up`, `make check`, `make shell`, dashboard |
 | 1 | `01-guestbook.md` | razem: Guestbook z szablonu → `forge build` → `forge create` |
-| 2 | `02-wlasny-kontrakt.md` | każdy swój mały kontrakt → `forge build` → `forge create`; Ty pokazujesz PollBox na koniec |
+| 2 | `02-wlasny-kontrakt.md` | chwila na swój mały kontrakt, potem Ty pokazujesz swój PollBox; kroki 3–4 też na PollBoxie |
 | 3 | `03-wymiana.md` | rejestracja w `$REGISTRY`, Bob woła kontrakt przez węzeł 2, odczyt z 3 |
 | 4 | `04-awaria.md` | `make kill NODE=validator-3`, tx przechodzi, `make revive` |
 
@@ -169,7 +169,7 @@ cast rpc qbft_getValidatorsByBlockNumber latest --rpc-url $RPC1
 
 **Krok 1 — Guestbook.** `forge create` = transakcja z `to = null` i `data = initcode`. Konstruktor wykonuje się raz, a na łańcuchu zostaje *runtime bytecode*. Event `Signed` to log w receipt. `payable` + `msg.value`, wzorzec `withdraw` (pull, nie push), kontrola dostępu przez `require(msg.sender == owner)`.
 
-**Krok 2 — własny kontrakt.** Pilnuj, żeby był mały (jedna funkcja zapisu, jeden `view`). Najczęstsze błędy: brak `;`, brak `external`/`public`, `--constructor-args` przed `--broadcast` (zjada kolejne flagi, musi być na końcu). Kto nie zdąży, używa swojego Guestbooka w kroku 3.
+**Krok 2 — własny kontrakt.** Dajesz ~3 min, potem pokazujesz PollBox; kroki 3–4 demonstrujesz na nim, a sala powtarza na swoim kontrakcie. Powiedz, żeby był mały (jedna funkcja zapisu, jeden `view`). Najczęstsze błędy: brak `;`, brak `external`/`public`, `--constructor-args` przed `--broadcast` (zjada kolejne flagi, musi być na końcu). Kto nie zdąży, używa swojego Guestbooka w kroku 3.
 
 **Krok 3 — wymiana (Registry).** Zapis przez węzeł 1 i 2, odczyt z 3. Pokaż, że **każdy węzeł przyjmuje transakcje**, ale tylko proponent je układa. `mapping isRegistered` + `require` = prosta kontrola unikalności (`Już zarejestrowano`). Pytanie: „czy Bob może zarejestrować się dwa razy z innego konta?” (tak — Sybil; tożsamość ≠ adres). Pole w rejestrze nazywa się `guestbook`, ale przyjmuje adres dowolnego kontraktu.
 
