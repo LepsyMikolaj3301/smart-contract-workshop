@@ -1,4 +1,4 @@
-.PHONY: up check shell down kill revive test reset smoke
+.PHONY: up check shell down kill revive test reset smoke pollbox
 up:     ; docker compose up -d --build        # sieć (3 walidatory) + dashboard na http://localhost:3000
 # mine/ musi istnieć przed każdym `docker compose run workshop` — inaczej Docker tworzy go jako root i nie da się do niego pisać
 mine:   ; mkdir -p mine
@@ -12,3 +12,4 @@ kill:   ; docker stop $(NODE)                 # make kill NODE=validator-3
 revive: ; docker start $(NODE)
 test: mine   ; docker compose run --rm --entrypoint forge workshop test -vv
 smoke:  ; bash scripts/smoke-test.sh
+pollbox: mine ; docker compose run --rm -T -v "$(CURDIR)/scripts/e2e-pollbox.sh:/e2e.sh:ro" workshop bash /e2e.sh   # e2e PollBoxa; najpierw: cp docs/demo/PollBox.sol mine/

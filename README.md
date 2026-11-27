@@ -1,6 +1,6 @@
 # Smart Contract Workshop — własna sieć PoA na każdym laptopie
 
-Każdy uczestnik uruchamia **własną, lokalną sieć** 3 walidatorów Hyperledger Besu (QBFT) w Dockerze, widzi ich pracę na dashboardzie, wdraża Guestbook z szablonu i własny kontrakt, daje go do użycia innym przez rejestr i wyłącza jednego walidatora, by zobaczyć, jak konsensus znosi awarię. Całość trwa 15–20 min. Żadnego łączenia się z cudzymi urządzeniami — wszystko działa na `localhost`.
+Każdy uczestnik uruchamia **własną, lokalną sieć** 3 walidatorów Hyperledger Besu (QBFT) w Dockerze, widzi ich pracę na dashboardzie, wdraża Guestbook z szablonu i własny kontrakt, daje go do użycia innym przez rejestr i wyłącza jednego walidatora, by zobaczyć, jak konsensus znosi awarię. Całość trwa 15–20 min (scenariusz: `docs/scenariusz-20min.md`). Żadnego łączenia się z cudzymi urządzeniami — wszystko działa na `localhost`.
 
 ## Start (każdy uczestnik)
 Wymagania: Docker + Compose v2. Foundry na hoście niepotrzebny.
@@ -18,7 +18,8 @@ Kroki warsztatu (0 start, 1 Guestbook, 2 własny kontrakt, 3 wymiana, 4 awaria):
 | `make kill NODE=validator-3` / `make revive NODE=validator-3` | wyłącz / włącz walidatora (krok 4) |
 | `make down` / `make reset` | stop / stop + skasowanie łańcucha |
 | `make test` | testy kontraktów (`forge test`) |
-| `make smoke` | e2e całego warsztatu (kroki 0–4, łącznie z kill/revive validator-3); na świeżym łańcuchu |
+| `make smoke` | e2e całego warsztatu (kroki 0–4 + pokaz PollBoxa, łącznie z kill/revive validator-3); na świeżym łańcuchu |
+| `make pollbox` | e2e kontraktu prowadzącego (najpierw `cp docs/demo/PollBox.sol mine/`) |
 
 Portów (tylko `127.0.0.1`): `3000` dashboard, `8545/8546/8547` RPC węzłów 1–3. Podsieć Dockera to `172.25.0.0/24` — przy kolizji zmień ją w `docker-compose.yml` i w `scripts/generate-genesis.py` (adresy enode), potem uruchom `python3 scripts/generate-genesis.py`.
 
@@ -32,6 +33,7 @@ Portów (tylko `127.0.0.1`): `3000` dashboard, `8545/8546/8547` RPC węzłów 1�
 | `network/` | **gotowe, wspólne dla wszystkich** `genesis.json`, `keys/`, `accounts.env`; `.env` w korzeniu — enode'y. Regeneracja: `network/generate-keys.sh` + `scripts/generate-genesis.py` |
 | `contracts/` | projekt Foundry: `src/`, `src/templates/`, `test/`, `script/Deploy.s.sol` |
 | `participant/` | `Dockerfile`, `entrypoint.sh`, `exercises/00…04` |
+| `docs/` | dla prowadzącego: scenariusz 20 min, notatki, `demo/PollBox.sol` (nie trafia do obrazu ani na dashboard) |
 
 ## Uwagi
 - **Kworum:** QBFT wymaga ⌈2N/3⌉ podpisów — dla N=3 to 2. Jedna awaria jest przetrwana, dwie zatrzymują sieć. To tolerancja na *awarie*, nie na złośliwe węzły (potrzeba ≥ 4 walidatorów).
