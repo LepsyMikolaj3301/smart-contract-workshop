@@ -83,4 +83,4 @@ cast call $ADR "likes()(uint256)" --rpc-url $RPC3
 | `execution reverted` z tekstem (np. `Tylko owner`) | Funkcja istnieje, ale Twój kontrakt odrzucił wywołanie przez `require`. Tekst mówi dlaczego. |
 | `cast send` przechodzi, ale odczyt się nie zmienia | Zły adres: pod nim nie ma kontraktu, a transakcja na zwykły adres też „się udaje”. Sprawdź `cast code $ADR` (krok A). |
 | Odczyt na węźle 3 pokazuje starą wartość | Blok jeszcze nie doszedł. Odczekaj 2 s i powtórz. |
-| `Connection refused` na `$RPC3` | Walidator 3 jest wyłączony (`make revive NODE=validator-3` na hoście). |
+| `dns error` / `Name or service not known` na `$RPC3` | Walidator 3 jest wyłączony (`make revive NODE=validator-3` na hoście). |
